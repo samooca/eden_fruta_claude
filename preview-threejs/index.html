@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prévia Éden 3D</title>
+<style>
+/* VOICE: ferramenta de set, calma e precisa
+   IDEA: monitor de câmera de filmagem com timecode e guia de recorte
+   PICTURE: o próprio viewport Three.js, no topo, ocupando a largura
+   COLOUR/TYPE: grafite de set, verde-mata de apoio, âmbar só no playhead; Inter
+   LAYOUT: título curto, viewport, controles grandes de polegar, ficha */
+:root{color-scheme:dark;--bg:#111412;--panel:#1a1e1b;--line:#2c332e;--ink:#e9ece8;--mute:#9aa49c;--leaf:#5fae6f;--amber:#f2b33d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+header{padding:14px max(4vw,14px) 8px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;justify-content:space-between}
+h1{font-size:20px;line-height:1.1;margin:0;font-weight:650}
+select,button,input{font:inherit;color:var(--ink)}
+select{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;font-size:16px;max-width:100%}
+#stage{position:relative;margin:0 auto;background:#000;width:100%;max-width:1240px;aspect-ratio:16/9;touch-action:none;overflow:hidden}
+#stage.vert{aspect-ratio:9/16;max-width:min(100%,calc((100svh - 230px)*9/16))}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#guide{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);aspect-ratio:9/16;height:100%;border-left:2px solid var(--leaf);border-right:2px solid var(--leaf);box-shadow:0 0 0 100vmax rgba(0,0,0,.45);pointer-events:none}
+#stage.vert #guide,#stage.free #guide{display:none}
+#tc{position:absolute;left:10px;top:8px;font:600 13px/1 ui-monospace,Menlo,Consolas,monospace;background:rgba(0,0,0,.55);padding:6px 8px;border-radius:6px;pointer-events:none}
+#msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px;text-align:center;padding:16px}
+.bar{max-width:1240px;margin:0 auto;padding:10px max(4vw,14px);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer}
+.btn[aria-pressed=true]{border-color:var(--leaf);color:#c9f0d0;background:#1f2a22}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+#play{background:var(--leaf);color:#0d1a10;border-color:var(--leaf);font-weight:700;min-width:64px}
+.scrub{flex:1 1 100%;display:flex;align-items:center;gap:10px}
+input[type=range]{flex:1;accent-color:var(--amber);height:44px}
+.marks{flex:1 1 100%;position:relative;height:18px;font-size:12px;color:var(--mute)}
+.marks span{position:absolute;transform:translateX(-50%);white-space:nowrap}.marks span:first-child{transform:none}.marks span:last-child{transform:translateX(-100%)}
+.marks{margin-inline:58px 4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg .btn{border:0;border-radius:0}
+.info{max-width:1240px;margin:0 auto;padding:6px max(4vw,14px) 32px;color:var(--mute);font-size:14px}
+.info b{color:var(--ink);font-weight:600}
+label.file{cursor:pointer;display:inline-flex;align-items:center}
+label.file input{position:absolute;opacity:0;width:1px;height:1px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Prévia 3D · comercial Éden</h1>
+  <select id="cena" aria-label="Cena"></select>
+</header>
+
+<div id="stage"><div id="guide" title="Recorte central 9:16"></div><div id="tc">--</div><div id="msg">Carregando Three.js…</div></div>
+
+<div class="bar">
+  <div class="scrub">
+    <button id="play" class="btn" aria-label="Reproduzir">▶</button>
+    <input id="frame" type="range" min="1" max="48" step="1" value="1" aria-label="Frame">
+  </div>
+  <div class="marks" id="marks"></div>
+  <button id="prev" class="btn" aria-label="Frame anterior">−1</button>
+  <button id="next" class="btn" aria-label="Próximo frame">+1</button>
+  <div class="seg" role="group" aria-label="Velocidade">
+    <button class="btn spd" data-v="0.25">¼×</button><button class="btn spd" data-v="0.5">½×</button><button class="btn spd" data-v="1" aria-pressed="true">1×</button>
+  </div>
+  <button id="loop" class="btn" aria-pressed="true">Loop</button>
+</div>
+<div class="bar">
+  <div class="seg" role="group" aria-label="Vista">
+    <button class="btn vw" data-v="pov" aria-pressed="true">Câmera 16:9</button><button class="btn vw" data-v="vert">Recorte 9:16</button><button class="btn vw" data-v="free">Órbita livre</button>
+  </div>
+  <button id="guideBtn" class="btn" aria-pressed="true">Guia 9:16</button>
+  <label class="btn file">Abrir glTF<input id="file" type="file" accept=".glb,.gltf,.json"></label>
+</div>
+
+<div class="info" id="info"></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const $=id=>document.getElementById(id);
+const stage=$('stage'),msg=$('msg'),slider=$('frame'),tc=$('tc');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+stage.prepend(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0d0d0d);
+scene.add(new THREE.HemisphereLight(0xdfe8ff,0x2a2016,1.6));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(2,4,3);scene.add(sun);
+
+const free=new THREE.PerspectiveCamera(50,16/9,0.02,200);
+const orbit=new OrbitControls(free,renderer.domElement);orbit.enableDamping=true;orbit.enabled=false;
+
+let root=null,povCam=null,mixer=null,meta=null,fps=24,f0=1,f1=48,t=0,playing=false,speed=1,loop=true,view='pov';
+const loader=new GLTFLoader();
+
+function fit(){
+  const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
+  renderer.setSize(w,h,false);
+  if(povCam){
+    povCam.aspect=16/9;
+    if(view==='vert'){const fw=1920,fh=1080,cw=fh*9/16;povCam.setViewOffset(fw,fh,(fw-cw)/2,0,cw,fh)}else povCam.clearViewOffset();
+    povCam.updateProjectionMatrix();
+  }
+  free.aspect=w/h;free.updateProjectionMatrix();
+}
+const ro=new ResizeObserver(fit);ro.observe(stage);
+
+function setFrame(fr){
+  fr=Math.min(f1,Math.max(f0,fr));t=(fr-f0)/fps;
+  if(mixer)mixer.setTime(t);
+}
+function curFrame(){return f0+t*fps}
+
+function frameMarks(){
+  const m=(meta&&meta.marcos)||[];
+  $('marks').innerHTML=m.map(([f,l])=>`<span style="left:${((f-f0)/Math.max(1,f1-f0))*100}%">${esc(f)} ${esc(l)}</span>`).join('');
+}
+
+function load(src,label){
+  msg.style.display='grid';msg.textContent='Carregando '+label+'…';
+  playing=false;$('play').textContent='▶';
+  const done=g=>{
+    if(root){scene.remove(root)}
+    root=g.scene;scene.add(root);
+    povCam=null;root.traverse(o=>{if(o.isCamera&&!povCam)povCam=o});
+    mixer=new THREE.AnimationMixer(root);
+    let dur=0;for(const c of g.animations){mixer.clipAction(c).play();dur=Math.max(dur,c.duration)}
+    if(!meta){f0=1;f1=Math.max(1,Math.round(dur*fps)+1)}
+    slider.min=f0;slider.max=f1;
+    const box=new THREE.Box3().setFromObject(root),c=box.getCenter(new THREE.Vector3()),r=box.getSize(new THREE.Vector3()).length();
+    if(povCam){
+      const p=povCam.getWorldPosition(new THREE.Vector3()),d=povCam.getWorldDirection(new THREE.Vector3());
+      orbit.target.copy(p).addScaledVector(d,0.6);
+      free.position.copy(p).addScaledVector(d,-0.9).add(new THREE.Vector3(0.9,0.6,0));
+    }else{orbit.target.copy(c);free.position.copy(c).add(new THREE.Vector3(r*0.35,r*0.25,r*0.35))}
+    orbit.update();
+    if(!povCam&&view!=='free')setView('free');
+    setFrame(f0);frameMarks();fit();info();
+    msg.style.display='none';
+  };
+  loader.load(src,done,e=>{if(e.total)msg.textContent=`Carregando ${label}… ${Math.round(e.loaded/e.total*100)}%`},
+    err=>{msg.textContent='Falha ao carregar '+label+': '+(err.message||err)});
+}
+
+function info(){
+  const m=meta||{};
+  $('info').innerHTML=`<b>${esc(m.titulo||'Arquivo local')}</b> · frames ${f0}–${f1} a ${fps} fps${m.origem?` · origem <code>${esc(m.origem)}</code>`:''}<br>${esc(m.estado||'')}${povCam?'':' · sem câmera no arquivo: só órbita livre'}<br>Cores e luz são aproximadas (viewport Solid); a guia 9:16 é o recorte central do quadro 16:9 com altura integral.`;
+}
+
+let cenas=[];
+fetch('modelos/cenas.json').then(r=>r.json()).then(list=>{
+  cenas=list;
+  $('cena').innerHTML=list.map((c,i)=>`<option value="${i}">${esc(c.titulo)}</option>`).join('');
+  pick(0);
+}).catch(e=>{msg.textContent='Lista de cenas indisponível. Use “Abrir glTF”.'});
+
+function pick(i){
+  meta=cenas[i];fps=meta.fps||24;f0=meta.frame_inicio||1;f1=meta.frame_fim||48;
+  load(meta.arquivo,meta.titulo);
+}
+$('cena').onchange=e=>pick(+e.target.value);
+$('file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  meta=null;fps=24;load(URL.createObjectURL(f),f.name);
+};
+
+function setView(v){
+  view=v;
+  document.querySelectorAll('.vw').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  stage.classList.toggle('vert',v==='vert');stage.classList.toggle('free',v==='free');
+  orbit.enabled=v==='free';fit();
+}
+document.querySelectorAll('.vw').forEach(b=>b.onclick=()=>{if(b.dataset.v!=='free'&&!povCam)return;setView(b.dataset.v)});
+document.querySelectorAll('.spd').forEach(b=>b.onclick=()=>{speed=+b.dataset.v;document.querySelectorAll('.spd').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('loop').onclick=e=>{loop=!loop;e.currentTarget.setAttribute('aria-pressed',loop)};
+$('guideBtn').onclick=e=>{const on=$('guide').style.visibility==='hidden';$('guide').style.visibility=on?'visible':'hidden';e.currentTarget.setAttribute('aria-pressed',on)};
+$('play').onclick=()=>{
+  if(!playing&&curFrame()>=f1-1e-6)setFrame(f0);
+  playing=!playing;$('play').textContent=playing?'❚❚':'▶';$('play').setAttribute('aria-label',playing?'Pausar':'Reproduzir');
+};
+slider.oninput=()=>{playing=false;$('play').textContent='▶';setFrame(+slider.value)};
+$('prev').onclick=()=>{playing=false;$('play').textContent='▶';setFrame(Math.round(curFrame())-1)};
+$('next').onclick=()=>{playing=false;$('play').textContent='▶';setFrame(Math.round(curFrame())+1)};
+addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;if(e.key===' '){e.preventDefault();$('play').click()}if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()});
+
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+  const dt=clock.getDelta();
+  if(playing&&mixer){
+    t+=dt*speed;const end=(f1-f0)/fps;
+    if(t>end){if(loop)t=t%Math.max(end,1e-6);else{t=end;playing=false;$('play').textContent='▶'}}
+    mixer.setTime(t);
+  }
+  const fr=Math.round(curFrame());slider.value=fr;
+  tc.textContent=`F ${String(fr).padStart(3,'0')} / ${f1} · ${(t).toFixed(2)} s`;
+  if(orbit.enabled)orbit.update();
+  if(root)renderer.render(scene,view==='free'||!povCam?free:povCam);
+});
+msg.textContent='Carregando cena…';
+</script>
+</body>
+</html>
