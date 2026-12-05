@@ -1,3 +1,100 @@
 [
-{"id":"cena-01_v002","titulo":"Cena 01 · v002 — blocagem do ramo","arquivo":"modelos/cena-01_v002.gltf.json","origem":"cenas/cena-01_v002.blend","fps":24,"frame_inicio":1,"frame_fim":48,"resolucao":[1920,1080],"estado":"Blocagem provisória R2 v3 bloco 1; não é arte final","marcos":[[1,"repouso"],[24,"contato"],[48,"ramo afastado"]]}
+ {
+  "id": "cena-01_v003",
+  "titulo": "Cena 01 · v003 — POV e corte para superwide",
+  "cena": "modelos/cena-01_v003.gltf.json",
+  "anim": "modelos/cena-01_v003.anim.json",
+  "origem": "cenas/cena-01_v003.blend",
+  "frames": [
+   1,
+   144
+  ],
+  "fps": 24.0,
+  "estado": "Blocagem provisoria da cena 01 (base R2 v3, estendida a pedido); nao e arte final",
+  "temporal": "POV 1-84, corte seco, superwide 85-144, 24 fps (duracao de trabalho)"
+ },
+ {
+  "id": "cena-02_v001",
+  "titulo": "Cena 02 · v001 — caminhada ate a arvore",
+  "cena": "modelos/cena-02_v001.gltf.json",
+  "anim": "modelos/cena-02_v001.anim.json",
+  "origem": "cenas/cena-02_v001.blend",
+  "frames": [
+   1,
+   192
+  ],
+  "fps": 24.0,
+  "estado": "Blocagem cena 02: caminhada ate a arvore",
+  "temporal": "1-192 a 24 fps (duracao conforme R2 v3, proposta)"
+ },
+ {
+  "id": "cena-03_v002",
+  "titulo": "Cena 03 · v002 — arrancar o pote segurando o galho",
+  "cena": "modelos/cena-03_v002.gltf.json",
+  "anim": "modelos/cena-03_v002.anim.json",
+  "origem": "cenas/cena-03_v002.blend",
+  "frames": [
+   1,
+   144
+  ],
+  "fps": 24.0,
+  "estado": "Blocagem cena 03 v002: arrancar o pote segurando o galho",
+  "temporal": "1-144 a 24 fps (duracao conforme R2 v3, proposta)"
+ },
+ {
+  "id": "cena-04_v001",
+  "titulo": "Cena 04 · v001 — leitura do rotulo",
+  "cena": "modelos/cena-04_v001.gltf.json",
+  "anim": "modelos/cena-04_v001.anim.json",
+  "origem": "cenas/cena-04_v001.blend",
+  "frames": [
+   1,
+   168
+  ],
+  "fps": 24.0,
+  "estado": "Blocagem cena 04: leitura do rotulo",
+  "temporal": "1-168 a 24 fps (duracao conforme R2 v3, proposta)"
+ },
+ {
+  "id": "cena-05_v001",
+  "titulo": "Cena 05 · v001 — descida da serpente",
+  "cena": "modelos/cena-05_v001.gltf.json",
+  "anim": "modelos/cena-05_v001.anim.json",
+  "origem": "cenas/cena-05_v001.blend",
+  "frames": [
+   1,
+   168
+  ],
+  "fps": 24.0,
+  "estado": "Blocagem cena 05: descida da serpente",
+  "temporal": "1-168 a 24 fps (duracao conforme R2 v3, proposta)"
+ },
+ {
+  "id": "cena-06_v001",
+  "titulo": "Cena 06 · v001 — assinatura e punch",
+  "cena": "modelos/cena-06_v001.gltf.json",
+  "anim": "modelos/cena-06_v001.anim.json",
+  "origem": "cenas/cena-06_v001.blend",
+  "frames": [
+   1,
+   216
+  ],
+  "fps": 24.0,
+  "estado": "Blocagem cena 06: assinatura e punch",
+  "temporal": "1-216 a 24 fps (duracao conforme R2 v3, proposta)"
+ },
+ {
+  "id": "cena-07_v001",
+  "titulo": "Cena 07 · v001 — cartela final",
+  "cena": "modelos/cena-07_v001.gltf.json",
+  "anim": "modelos/cena-07_v001.anim.json",
+  "origem": "cenas/cena-07_v001.blend",
+  "frames": [
+   1,
+   120
+  ],
+  "fps": 24.0,
+  "estado": "Blocagem cena 07: cartela final",
+  "temporal": "1-120 a 24 fps (duracao conforme R2 v3, proposta)"
+ }
 ]
