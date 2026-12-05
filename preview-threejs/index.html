@@ -24,7 +24,7 @@ select{background:var(--panel);border:1px solid var(--line);border-radius:10px;p
 #stage.vert #guide,#stage.free #guide,#stage.noguide #guide{display:none}
 #tc{position:absolute;left:8px;top:8px;font:600 13px/1.2 ui-monospace,Menlo,Consolas,monospace;background:rgba(0,0,0,.6);padding:5px 8px;border-radius:6px;pointer-events:none}
 #msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink);font-size:15px;text-align:center;padding:16px;background:#0b0d0c}
-#msg.err{color:#ffb4a8}
+#msg.err{color:#ffb4a8;overflow-wrap:anywhere;font-size:14px}
 .bar{max-width:1240px;margin:0 auto;padding:8px max(4vw,12px);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .btn{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer}
 .btn[aria-pressed=true]{border-color:var(--leaf);color:#c9f0d0;background:#1f2a22}
@@ -74,7 +74,7 @@ input[type=range]{flex:1;accent-color:var(--amber);height:44px}
 <script>
 // Mostra qualquer falha na própria tela (o visualizador do celular não tem console).
 (function(){
-  var show=function(t){var m=document.getElementById('msg');if(m.className==='err')return;m.style.display='grid';m.className='err';m.textContent='Erro: '+t};
+  var show=function(t){var m=document.getElementById('msg');if(m.className==='err')return;m.style.display='grid';m.className='err';m.textContent=('Erro: '+t).replace(/data:[^\s'"]{60,}/g,function(x){return x.slice(0,40)+'…'}).slice(0,400)};
   window.addEventListener('error',function(e){show((e.message||'falha')+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''))});
   window.addEventListener('unhandledrejection',function(e){show(e.reason&&e.reason.message||String(e.reason))});
   document.getElementById('msg').textContent='Carregando Three.js…';
@@ -85,24 +85,26 @@ input[type=range]{flex:1;accent-color:var(--amber);height:44px}
 {
 const $=id=>document.getElementById(id);
 const stage=$('stage'),msg=$('msg'),slider=$('frame'),tc=$('tc');
-const say=(t,err)=>{msg.style.display='grid';msg.className=err?'err':'';msg.textContent=t};
+const say=(t,err)=>{t=String(t).replace(/data:[^\s'"]{60,}/g,m=>m.slice(0,40)+'…');msg.style.display='grid';msg.className=err?'err':'';msg.textContent=t.slice(0,400)};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 if(!window.THREE)throw new Error('a biblioteca 3D (vendor/three-eden.js) não carregou');
 
-let renderer;
+let renderer,noGL='';
 try{
   renderer=new THREE.WebGLRenderer({antialias:true});
-}catch(e){say('Este navegador não abriu o WebGL (gráficos 3D). Tente o Chrome com aceleração de hardware ligada. Detalhe: '+e.message,true);throw e}
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-stage.prepend(renderer.domElement);
+}catch(e){renderer=null;noGL='Este navegador não abriu o WebGL (gráficos 3D). Tente o Chrome com aceleração de hardware ligada. Detalhe: '+e.message}
+if(renderer){
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  stage.prepend(renderer.domElement);
+}
 
 const scene=new THREE.Scene();
 scene.add(new THREE.HemisphereLight(0xdfe8ff,0x2a2016,1.6));
 const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(2,4,3);scene.add(sun);
 const free=new THREE.PerspectiveCamera(50,16/9,0.02,500);
-const orbit=new THREE.OrbitControls(free,renderer.domElement);orbit.enableDamping=true;orbit.enabled=false;
+const orbit=new THREE.OrbitControls(free,renderer?renderer.domElement:document.createElement('canvas'));orbit.enableDamping=true;orbit.enabled=false;
 
 let cur=null;               // cena carregada
 let frame=1,t=0,playing=false,speed=1,loop=true,view='pov',guideOn=true,token=0;
@@ -119,6 +121,28 @@ async function getJSON(url,label){
   return JSON.parse(new TextDecoder().decode(buf));
 }
 
+// O visualizador bloqueia fetch de data: URI; por isso o buffer base64 é decodificado aqui
+// e a cena vira um GLB em memória, entregue ao GLTFLoader.parse sem nenhuma requisição.
+function toGLB(gl){
+  const b64=gl.buffers[0].uri.slice(gl.buffers[0].uri.indexOf(',')+1);
+  const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+  gl=Object.assign({},gl,{buffers:[{byteLength:bin.length}]});
+  const pad=(n)=>(4-n%4)%4;
+  let js=new TextEncoder().encode(JSON.stringify(gl));
+  const jsLen=js.length+pad(js.length),binLen=bin.length+pad(bin.length);
+  const out=new Uint8Array(12+8+jsLen+8+binLen),dv=new DataView(out.buffer);
+  dv.setUint32(0,0x46546C67,true);dv.setUint32(4,2,true);dv.setUint32(8,out.length,true);
+  dv.setUint32(12,jsLen,true);dv.setUint32(16,0x4E4F534A,true);out.set(js,20);out.fill(0x20,20+js.length,20+jsLen);
+  const o=20+jsLen;dv.setUint32(o,binLen,true);dv.setUint32(o+4,0x004E4942,true);out.set(bin,o+8);
+  return out.buffer;
+}
+// Texturas: sem createImageBitmap o GLTFLoader usa <img> (permitido) em vez de fetch de blob: (bloqueado).
+try{window.createImageBitmap=undefined}catch(e){}
+function parseGltf(gl){
+  return new Promise((ok,bad)=>new THREE.GLTFLoader().parse(toGLB(gl),'',ok,e=>bad(new Error('glTF: '+String(e&&e.message||e).slice(0,300)))));
+}
+window.__eden={toGLB,parseGltf,getJSON:(u)=>getJSON(u,'teste')};
+
 function dispose(c){
   scene.remove(c.group);
   c.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)[].concat(o.material).forEach(m=>{for(const k in m)if(m[k]&&m[k].isTexture)m[k].dispose();m.dispose()})});
@@ -132,7 +156,7 @@ async function load(item){
   const gl=await getJSON(item.cena,'cena 3D ('+item.titulo.split(' — ')[0]+')');
   if(my!==token)return;
   say('Montando a cena…');
-  const gltf=await new Promise((ok,bad)=>new THREE.GLTFLoader().parse(JSON.stringify(gl),'',ok,e=>bad(new Error('glTF: '+(e.message||e)))));
+  const gltf=await parseGltf(gl);
   if(my!==token)return;
   const group=new THREE.Group();scene.add(group);
   const root=gltf.scene;group.add(root);root.updateMatrixWorld(true);
@@ -164,6 +188,7 @@ async function load(item){
   const ac=activeCam();if(ac){const p=new THREE.Vector3().setFromMatrixPosition(ac.matrix),d=new THREE.Vector3(0,0,-1).transformDirection(ac.matrix);
     orbit.target.copy(p).addScaledVector(d,1.2);free.position.copy(p).addScaledVector(d,-1.5).add(new THREE.Vector3(1.2,0.8,0));orbit.update()}
   marks();info();fit();
+  if(noGL){say(noGL,true);return}
   msg.style.display='none';
 }
 
@@ -193,7 +218,7 @@ function apply(f){
 
 function fit(){
   const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
-  renderer.setSize(w,h,false);
+  if(renderer)renderer.setSize(w,h,false);
   if(cur)for(const c of Object.values(cur.cams)){const cam=c.cam,A=cur.anim.aspect;cam.aspect=A;
     if(view==='vert'){const fh=1000,fw=fh*A,cw=fh*9/16;cam.setViewOffset(fw,fh,(fw-cw)/2,0,cw,fh)}else cam.clearViewOffset();
     cam.updateProjectionMatrix()}
@@ -242,7 +267,7 @@ $('next').onclick=()=>stopAt(frame+1);
 addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;if(e.key===' '){e.preventDefault();$('play').click()}if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()});
 
 const clock=new THREE.Clock();
-renderer.setAnimationLoop(()=>{
+renderer&&renderer.setAnimationLoop(()=>{
   const dt=Math.min(clock.getDelta(),0.1);
   if(playing&&cur){
     t+=dt*speed;const end=(cur.f1-cur.f0)/cur.fps;
